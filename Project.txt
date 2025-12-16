@@ -1,0 +1,250 @@
+
+CREATE DATABASE DoctorAppDB;
+GO
+
+USE DoctorAppDB;
+
+CREATE TABLE Users (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Email NVARCHAR(100) NOT NULL UNIQUE,
+    Password NVARCHAR(100) NOT NULL,
+    Role NVARCHAR(20) NOT NULL CHECK (Role IN ('Admin', 'Doctor', 'Patient')),
+    DoctorId INT NULL,
+    PatientId INT NULL
+);
+
+CREATE TABLE Doctors (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Name NVARCHAR(100) NOT NULL,
+    Specialty NVARCHAR(100),
+    Phone NVARCHAR(15),
+    Picture VARBINARY(MAX) NULL 
+);
+
+CREATE TABLE Patients (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Name NVARCHAR(100) NOT NULL,
+    Phone NVARCHAR(15),
+    Address NVARCHAR(200)
+);
+
+CREATE TABLE Schedules (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    DoctorId INT NOT NULL,
+    [Date] DATE NOT NULL,
+    StartTime TIME NOT NULL,
+    EndTime TIME NOT NULL,
+    IsBooked BIT DEFAULT 0,
+    AppointmentId INT NULL
+);
+
+CREATE TABLE Appointments (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    PatientId INT NOT NULL,
+    ScheduleId INT NOT NULL,
+    BookedAt DATETIME DEFAULT GETDATE(),
+    Status NVARCHAR(20) DEFAULT 'Confirmed',
+    Note NVARCHAR(500) NULL  
+);
+
+ALTER TABLE Users 
+ADD CONSTRAINT FK_User_Doctor 
+FOREIGN KEY (DoctorId) REFERENCES Doctors(Id);
+
+ALTER TABLE Users 
+ADD CONSTRAINT FK_User_Patient 
+FOREIGN KEY (PatientId) REFERENCES Patients(Id);
+
+ALTER TABLE Schedules 
+ADD CONSTRAINT FK_Schedule_Doctor 
+FOREIGN KEY (DoctorId) REFERENCES Doctors(Id);
+
+ALTER TABLE Appointments 
+ADD CONSTRAINT FK_Appointment_Patient 
+FOREIGN KEY (PatientId) REFERENCES Patients(Id);
+
+ALTER TABLE Appointments 
+ADD CONSTRAINT FK_Appointment_Schedule 
+FOREIGN KEY (ScheduleId) REFERENCES Schedules(Id);
+
+ALTER TABLE Schedules 
+ADD CONSTRAINT FK_Schedule_Appointment 
+FOREIGN KEY (AppointmentId) REFERENCES Appointments(Id);
+
+--deafult admin user 
+INSERT INTO Users (Email, Password, Role) 
+VALUES ('admin@zhospital.com', 'Admin123', 'Admin');
+
+INSERT INTO Doctors (Name, Specialty, Phone) 
+VALUES ('Dr. Rahman', 'Cardiologist', '01711111111');
+
+-- Link to Users
+INSERT INTO Users (Email, Password, Role, DoctorId)
+VALUES ('dr.rahman@hospital.com', 'Doc123', 'Doctor', 1);
+
+-- Sample Patient
+INSERT INTO Patients (Name, Phone, Address)
+VALUES ('Karim Mia', '01999999999', 'Dhaka');
+
+-- Link to Users
+INSERT INTO Users (Email, Password, Role, PatientId)
+VALUES ('karim@gmail.com', 'Pat123', 'Patient', 1);
+
+-- Sample Schedule
+INSERT INTO Schedules (DoctorId, [Date], StartTime, EndTime)
+VALUES (1, '2025-11-10', '10:00:00', '10:30:00');
+
+
+
+ALTER TABLE Schedules DROP CONSTRAINT FK_Schedule_Appointment;
+ALTER TABLE Schedules DROP COLUMN AppointmentId;
+
+
+select * from dbo.Users
+
+ALTER TABLE Schedules
+DROP CONSTRAINT FK_Schedule_Appointment;
+
+ALTER TABLE Schedules
+DROP COLUMN AppointmentId;
+
+------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+-- ==================================================
+-- DATABASE: PatientAppointmentDB
+-- ==================================================
+CREATE DATABASE PatientAppointmentDB;
+GO
+USE PatientAppointmentDB;
+GO
+
+-- ==================================================
+-- TblUser: Stores users (Admin, Doctor, Patient)
+-- ==================================================
+CREATE TABLE TblUser (
+    UserID INT PRIMARY KEY,
+    Username NVARCHAR(50) NOT NULL,
+    UserPass NVARCHAR(50) NOT NULL,
+    UserType NVARCHAR(50) NOT NULL  -- Admin, Doctor, Patient
+);
+
+-- ==================================================
+-- TblUserRole: Stores page-based permissions
+-- ==================================================
+CREATE TABLE TblUserRole (
+    UserRoleID INT PRIMARY KEY,
+    UserID INT NOT NULL FOREIGN KEY REFERENCES TblUser(UserID),
+    PageName NVARCHAR(50) NOT NULL,
+    IsCreate BIT NULL,
+    IsRead BIT NULL,
+    IsUpdate BIT NULL,
+    IsDelete BIT NULL
+);
+
+-- ==================================================
+-- TblDoctor: Doctor info
+-- ==================================================
+CREATE TABLE TblDoctor (
+    DoctorID INT PRIMARY KEY,
+    Name NVARCHAR(50) NOT NULL,
+    Phone NVARCHAR(20) NULL,
+    Specialty NVARCHAR(50) NULL
+);
+
+-- ==================================================
+-- TblPatient: Patient info
+-- ==================================================
+CREATE TABLE TblPatient (
+    PatientID INT PRIMARY KEY,
+    Name NVARCHAR(50) NOT NULL,
+    Phone NVARCHAR(20) NULL,
+    DOB DATE NULL
+);
+
+-- ==================================================
+-- TblSchedule: Doctor schedule
+-- ==================================================
+CREATE TABLE TblSchedule (
+    ScheduleID INT PRIMARY KEY,
+    DoctorID INT NOT NULL FOREIGN KEY REFERENCES TblDoctor(DoctorID),
+    Date DATE NOT NULL,
+    TimeSlot NVARCHAR(20) NOT NULL  -- e.g., "10:00-10:30"
+);
+
+-- ==================================================
+-- TblAppointment: Appointment info
+-- ==================================================
+CREATE TABLE TblAppointment (
+    AppointmentID INT PRIMARY KEY,
+    DoctorID INT NOT NULL FOREIGN KEY REFERENCES TblDoctor(DoctorID),
+    PatientID INT NOT NULL FOREIGN KEY REFERENCES TblPatient(PatientID),
+    ScheduleID INT NOT NULL FOREIGN KEY REFERENCES TblSchedule(ScheduleID),
+    Status NVARCHAR(50) NOT NULL DEFAULT 'Pending'  -- Pending, Confirmed, Cancelled
+);
+
+-- ==================================================
+-- TblAdminSettings (Optional: System config)
+-- ==================================================
+CREATE TABLE TblAdminSettings (
+    SettingID INT PRIMARY KEY,
+    SettingName NVARCHAR(50),
+    SettingValue NVARCHAR(100)
+);
+
+-- ==================================================
+-- Sample Data
+-- ==================================================
+
+-- Users
+INSERT INTO TblUser(UserID, Username, UserPass, UserType)
+VALUES
+(1, 'admin', 'admin123', 'Admin'),
+(2, 'drsmith', 'pass123', 'Doctor'),
+(3, 'drjones', 'pass123', 'Doctor'),
+(4, 'patient1', 'pass123', 'Patient'),
+(5, 'patient2', 'pass123', 'Patient');
+
+-- UserRoles
+INSERT INTO TblUserRole(UserRoleID, UserID, PageName, IsCreate, IsRead, IsUpdate, IsDelete)
+VALUES
+-- Admin full access
+(1, 1, 'Doctor', 1,1,1,1),
+(2, 1, 'Patient', 1,1,1,1),
+(3, 1, 'Schedule', 1,1,1,1),
+(4, 1, 'Appointment', 1,1,1,1),
+-- Doctor access
+(5, 2, 'Schedule', 0,1,1,0),
+(6, 2, 'Appointment', 0,1,1,0),
+(7, 3, 'Schedule', 0,1,1,0),
+(8, 3, 'Appointment', 0,1,1,0),
+-- Patient access
+(9, 4, 'Appointment', 1,1,0,0),
+(10, 5, 'Appointment', 1,1,0,0);
+
+-- Doctors
+INSERT INTO TblDoctor(DoctorID, Name, Phone, Specialty)
+VALUES
+(1, 'Dr. Smith', '01710000001', 'Cardiology'),
+(2, 'Dr. Jones', '01710000002', 'Dermatology');
+
+-- Patients
+INSERT INTO TblPatient(PatientID, Name, Phone, DOB)
+VALUES
+(1, 'John Doe', '01810000001', '1990-05-15'),
+(2, 'Jane Doe', '01810000002', '1992-08-20');
+
+-- Schedules
+INSERT INTO TblSchedule(ScheduleID, DoctorID, Date, TimeSlot)
+VALUES
+(1, 1, '2025-11-10', '10:00-10:30'),
+(2, 1, '2025-11-10', '10:30-11:00'),
+(3, 2, '2025-11-10', '11:00-11:30');
+
+-- Appointments
+INSERT INTO TblAppointment(AppointmentID, DoctorID, PatientID, ScheduleID, Status)
+VALUES
+(1, 1, 1, 1, 'Pending'),
+(2, 1, 2, 2, 'Confirmed'),
+(3, 2, 1, 3, 'Cancelled');
